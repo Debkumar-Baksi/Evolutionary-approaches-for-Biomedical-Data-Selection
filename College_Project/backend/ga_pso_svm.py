@@ -162,6 +162,7 @@
 import numpy as np
 import pandas as pd
 import matplotlib
+
 matplotlib.use("Agg")  # non-GUI backend (safe for Flask threads)
 import matplotlib.pyplot as plt
 import random
@@ -171,7 +172,13 @@ import glob
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC
-from sklearn.metrics import accuracy_score, confusion_matrix, precision_score, recall_score, f1_score
+from sklearn.metrics import (
+    accuracy_score,
+    confusion_matrix,
+    precision_score,
+    recall_score,
+    f1_score,
+)
 from deap import base, creator, tools, algorithms
 import pyswarms as ps
 
@@ -260,7 +267,9 @@ def recreate_deap_creators():
 
 # ------------------------
 # 5️⃣ Genetic Algorithm (returns mask + metrics)
-def run_ga(X_train, X_test, y_train, y_test, NGEN=25, POP=40, CX_PB=0.5, MUT_PB=0.2, INDPB=0.05):
+def run_ga(
+    X_train, X_test, y_train, y_test, NGEN=25, POP=40, CX_PB=0.5, MUT_PB=0.2, INDPB=0.05
+):
     """
     Run GA for feature selection.
     Returns: (mask (list of 0/1), acc, cm, precision, recall, f1)
@@ -272,7 +281,13 @@ def run_ga(X_train, X_test, y_train, y_test, NGEN=25, POP=40, CX_PB=0.5, MUT_PB=
 
     toolbox = base.Toolbox()
     toolbox.register("attr_bool", random.randint, 0, 1)
-    toolbox.register("individual", tools.initRepeat, creator.Individual, toolbox.attr_bool, n=num_features)
+    toolbox.register(
+        "individual",
+        tools.initRepeat,
+        creator.Individual,
+        toolbox.attr_bool,
+        n=num_features,
+    )
     toolbox.register("population", tools.initRepeat, list, toolbox.individual)
     toolbox.register("mate", tools.cxTwoPoint)
     toolbox.register("mutate", tools.mutFlipBit, indpb=INDPB)
@@ -292,22 +307,36 @@ def run_ga(X_train, X_test, y_train, y_test, NGEN=25, POP=40, CX_PB=0.5, MUT_PB=
     stats.register("max", np.max)
     stats.register("min", np.min)
 
-    pop, logbook = algorithms.eaSimple(pop, toolbox, cxpb=CX_PB, mutpb=MUT_PB, ngen=NGEN,
-                                       stats=stats, halloffame=hall_of_fame, verbose=False)
+    pop, logbook = algorithms.eaSimple(
+        pop,
+        toolbox,
+        cxpb=CX_PB,
+        mutpb=MUT_PB,
+        ngen=NGEN,
+        stats=stats,
+        halloffame=hall_of_fame,
+        verbose=False,
+    )
 
     best_ind = hall_of_fame[0]
     # convert DEAP Individual to plain list
     best_mask = np.array(list(best_ind)).astype(int)
 
-    acc, cm, precision, recall, f1 = evaluate_mask(best_mask, X_train, X_test, y_train, y_test)
+    acc, cm, precision, recall, f1 = evaluate_mask(
+        best_mask, X_train, X_test, y_train, y_test
+    )
 
     # Plot GA evolution (max and avg fitness from logbook)
     try:
         plt.figure()
         gens = list(range(len(logbook)))
         # logbook.select("max") returns a list of tuples (fitness,), so we extract numeric values
-        max_vals = [m[0] if isinstance(m, (list, tuple)) else m for m in logbook.select("max")]
-        avg_vals = [a[0] if isinstance(a, (list, tuple)) else a for a in logbook.select("avg")]
+        max_vals = [
+            m[0] if isinstance(m, (list, tuple)) else m for m in logbook.select("max")
+        ]
+        avg_vals = [
+            a[0] if isinstance(a, (list, tuple)) else a for a in logbook.select("avg")
+        ]
         plt.plot(gens, max_vals, label="Max Fitness")
         plt.plot(gens, avg_vals, label="Avg Fitness")
         plt.xlabel("Generation")
@@ -320,7 +349,14 @@ def run_ga(X_train, X_test, y_train, y_test, NGEN=25, POP=40, CX_PB=0.5, MUT_PB=
         # plotting should not break GA result
         plt.close()
 
-    return best_mask.tolist(), float(acc), cm.tolist(), float(precision), float(recall), float(f1)
+    return (
+        best_mask.tolist(),
+        float(acc),
+        cm.tolist(),
+        float(precision),
+        float(recall),
+        float(f1),
+    )
 
 
 # ------------------------
@@ -331,7 +367,7 @@ def run_pso(X_train, X_test, y_train, y_test, iters=25, n_particles=40):
     Returns: (mask (list of 0/1), acc, cm, precision, recall, f1)
     """
 
-    num_features = X_train.shape[1]   # <-- FIX: define num_features
+    num_features = X_train.shape[1]  # <-- FIX: define num_features
 
     best_cost_history = []
 
@@ -354,8 +390,10 @@ def run_pso(X_train, X_test, y_train, y_test, iters=25, n_particles=40):
         best_cost_history.append(cost.min())
         return cost
 
-    options = {'c1': 0.5, 'c2': 0.3, 'w': 0.9, 'k': 3, 'p': 2}
-    optimizer = ps.discrete.BinaryPSO(n_particles=n_particles, dimensions=num_features, options=options)
+    options = {"c1": 0.5, "c2": 0.3, "w": 0.9, "k": 3, "p": 2}
+    optimizer = ps.discrete.BinaryPSO(
+        n_particles=n_particles, dimensions=num_features, options=options
+    )
     # optimizer.optimize returns best_cost (float) and best_pos (array)
     best_cost, best_pos = optimizer.optimize(pso_cost, iters=iters, verbose=False)
 
@@ -374,11 +412,12 @@ def run_pso(X_train, X_test, y_train, y_test, iters=25, n_particles=40):
 
     # convert best position to mask
     mask = np.array(best_pos).astype(int)  # 0/1 ints
-    acc, cm, precision, recall, f1 = evaluate_mask(mask, X_train, X_test, y_train, y_test)
+    acc, cm, precision, recall, f1 = evaluate_mask(
+        mask, X_train, X_test, y_train, y_test
+    )
 
-# return mask as numpy array (not list)
+    # return mask as numpy array (not list)
     return mask, float(acc), cm, float(precision), float(recall), float(f1)
-
 
 
 # ------------------------
@@ -397,7 +436,15 @@ def combine_masks(mask1, mask2, method="union"):
 
 # ------------------------
 # 8️⃣ Train final SVM and persist model & mask
-def train_final_svm(mask, X_train, X_test, y_train, y_test, model_path="svm_model.pkl", mask_path="feature_mask.npy"):
+def train_final_svm(
+    mask,
+    X_train,
+    X_test,
+    y_train,
+    y_test,
+    model_path="svm_model.pkl",
+    mask_path="feature_mask.npy",
+):
     mask = np.array(mask).astype(bool)
     clf = SVC(kernel="rbf", C=1.0, gamma="scale")
     # If no features selected, raise error to avoid training on empty data
@@ -406,5 +453,7 @@ def train_final_svm(mask, X_train, X_test, y_train, y_test, model_path="svm_mode
     clf.fit(X_train[:, mask], y_train)
     joblib.dump(clf, model_path)
     np.save(mask_path, mask.astype(int))
-    acc, cm, precision, recall, f1 = evaluate_mask(mask, X_train, X_test, y_train, y_test)
+    acc, cm, precision, recall, f1 = evaluate_mask(
+        mask, X_train, X_test, y_train, y_test
+    )
     return clf, float(acc), cm.tolist(), float(precision), float(recall), float(f1)
