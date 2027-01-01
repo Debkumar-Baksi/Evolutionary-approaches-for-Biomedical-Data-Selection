@@ -1,22 +1,21 @@
-  // import React from "react";
-  // import PredictForm from "./components/PredictForm";
-  // import GAButton from "./components/GAButton";
-  // import PSOButton from "./components/PSOButton";
+// import React from "react";
+// import PredictForm from "./components/PredictForm";
+// import GAButton from "./components/GAButton";
+// import PSOButton from "./components/PSOButton";
 
-  // function App() {
-  //   return (
-  //     <div style={{ padding: "20px" }}>
-  //       <h1>Heart Disease Prediction</h1>
-  //       <PredictForm />
-  //       <hr />
-  //       <GAButton />
-  //       <PSOButton />
-  //     </div>
-  //   );
-  // }
+// function App() {
+//   return (
+//     <div style={{ padding: "20px" }}>
+//       <h1>Heart Disease Prediction</h1>
+//       <PredictForm />
+//       <hr />
+//       <GAButton />
+//       <PSOButton />
+//     </div>
+//   );
+// }
 
-  // export default App;
-
+// export default App;
 
 import React, { useState } from "react";
 
